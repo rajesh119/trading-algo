@@ -2,6 +2,7 @@ from flask import Flask, render_template, jsonify, request
 from strategy_manager import StrategyManager
 from strategy.backtester import BacktesterStrategy
 from strategy.nifty50 import NIFTY_50_STOCKS
+from analytics_utils import AnalyticsProcessor
 from brokers import BrokerGateway
 from dotenv import load_dotenv
 
@@ -68,6 +69,26 @@ def run_backtest():
         return jsonify({"message": f"Error: {e}"}), 401
     except Exception as e:
         return jsonify({"message": f"An unexpected error occurred: {e}"}), 500
+
+@app.route('/analytics')
+def analytics():
+    return render_template('analytics.html')
+
+@app.route('/api/analytics')
+def get_analytics():
+    try:
+        broker = BrokerGateway.from_name('zerodha')
+        trades = broker.get_tradebook()
+
+        processor = AnalyticsProcessor(trades)
+
+        return jsonify({
+            'metrics': processor.metrics,
+            'time_series': processor.time_series,
+            'trades': processor.closed_trades
+        })
+    except Exception as e:
+        return jsonify({"message": f"Error fetching analytics: {e}"}), 500
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5001)
